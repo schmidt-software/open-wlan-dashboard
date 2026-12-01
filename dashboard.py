@@ -8,7 +8,7 @@ the files collect.py writes into this directory. Serves http://127.0.0.1:8765 (l
 
 Run: python3 dashboard.py        Self-test: python3 dashboard.py --selftest
 """
-import csv, datetime as dt, html, json, os, re, sys, tempfile, threading, time, urllib.error, urllib.parse, urllib.request
+import csv, datetime as dt, html, ipaddress, json, os, re, sys, tempfile, threading, time, urllib.error, urllib.parse, urllib.request
 import xml.etree.ElementTree as ET
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
@@ -282,6 +282,24 @@ def soap(ctl, svc, act):
     return {el.tag: el.text for el in ET.fromstring(live.opener().open(req, timeout=10).read()).iter() if el.tag.startswith("New")}
 
 
+def wan_addresses():
+    """The box's internet addresses; IPv6 comes from the UPnP status service, which may be switched off."""
+    out = {}
+    for key, ctl, svc, act, field in (
+            ("ipv4", "/upnp/control/wanipconnection1", "urn:dslforum-org:service:WANIPConnection:1", "GetExternalIPAddress", "NewExternalIPAddress"),
+            ("ipv6", "/igdupnp/control/WANIPConn1", "urn:schemas-upnp-org:service:WANIPConnection:1", "X_AVM_DE_GetExternalIPv6Address", "NewExternalIPv6Address")):
+        try:
+            out[key] = soap(ctl, svc, act).get(field) or None
+        except (OSError, ET.ParseError):
+            out[key] = None
+    return out
+
+
+def is_cgnat(ipv4):
+    """Shared provider address (RFC 6598): the box has no public IPv4 of its own."""
+    return bool(ipv4) and ipaddress.ip_address(ipv4) in ipaddress.ip_network("100.64.0.0/10")
+
+
 def box_log(flt):
     for _ in (0, 1):
         if not live._sid:
@@ -330,6 +348,7 @@ def slow_data():
                            if net_issue_kind(e["msg"]) and when(e) >= now - 86400],
             "dsl": soap("/upnp/control/wandslifconfig1", "urn:dslforum-org:service:WANDSLInterfaceConfig:1", "GetInfo"),
             "ip": soap("/upnp/control/wanipconnection1", "urn:dslforum-org:service:WANIPConnection:1", "GetStatusInfo"),
+            "addr": wan_addresses(),
             "ui": soap("/upnp/control/userif", "urn:dslforum-org:service:UserInterface:1", "GetInfo"),
             "boot": stable_boot((_slow["data"] or {}).get("boot"),
                                 int(soap("/upnp/control/deviceinfo", "urn:dslforum-org:service:DeviceInfo:1", "GetInfo").get("NewUpTime") or 0), time.time()),
@@ -474,7 +493,8 @@ def build_state():
         "alerts": alerts, "t_axis": t_axis, "bands": list(bands.values()), "uplinks": uplinks, "ap_names": names,
         "internet": {"connected": ip.get("NewConnectionStatus") == "Connected", "uptime_s": int(ip.get("NewUptime") or 0),
                      "dsl_up": dsl.get("NewStatus") == "Up", "sync_down": int(dsl.get("NewDownstreamCurrRate") or 0) / 1000,
-                     "sync_up": int(dsl.get("NewUpstreamCurrRate") or 0) / 1000, "snr": snr, "traffic": wan},
+                     "sync_up": int(dsl.get("NewUpstreamCurrRate") or 0) / 1000, "snr": snr, "traffic": wan,
+                     **slow["addr"], "cgnat": is_cgnat(slow["addr"]["ipv4"])},
         "devices": sorted(devices, key=lambda d: (-d["level"], not d["online"], d["band"], d["name"].lower())),
         "events": [{"ts": round(e["ts"] * 1000), "name": dev_names.get(e["mac"]) or e["name"], "ap": ap_label(names, e["ap"]), "band": e["band"],
                     "kind": e["kind"]} for e in slow["events"][-25:][::-1]],
@@ -780,6 +800,7 @@ def selftest():
     assert list_themes(LAYOUT_DIR, "classic")[0][0] == "classic"
     # the page start must be a real line of its own, not swallowed by a // comment (happened in b432062)
     assert re.search(r"^dispatchEvent\(.*setInterval\(tick", read_web("app.js"), re.M), "app.js: page start missing"
+    assert is_cgnat("100.65.1.2") and not is_cgnat("100.128.0.1") and not is_cgnat("84.1.2.3") and not is_cgnat(None)
     print("selftest ok")
 
 

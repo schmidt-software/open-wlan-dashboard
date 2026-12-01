@@ -51,7 +51,7 @@ function render(d){
  const bandK=(b,c)=>{const a=b.aps;return kpi(c,T('k.util',{band:bl(b.band)}),(a.length?nb(a[0].util):'–')+(a.length>1?' <small>/&nbsp;'+a.slice(1).map(x=>nb(x.util)).join(' / ')+'</small>':''),
   T('k.util.sm',{aps:a.map(x=>esc(x.ap)).join(' / '),n:a.reduce((s,x)=>s+(x.clients||0),0),ch:[...new Set(a.map(x=>x.channel))].join(', ')||'–'}))};
  const upl=x=>esc(x.ap)+': '+(x.band=='LAN'?'LAN':x.band?num(x.rssi)+' dBm · '+bl(x.band):T('k.uplink.none')),weak=ul.filter(x=>x.band!='LAN').sort((a,b)=>(a.down??-1)-(b.down??-1))[0];
- $('kpis').innerHTML=kpi('var(--pe)',T('k.inet'),T(i.connected&&i.dsl_up?'connected':'disconnected'),T('k.inet.sm',{dur:dur(i.uptime_s),down:num(i.sync_down,1),up:num(i.sync_up,1),snr:num(i.snr,1)}))
+ $('kpis').innerHTML=kpi('var(--pe)',T('k.inet'),T(i.connected&&i.dsl_up?'connected':'disconnected'),T('k.inet.sm',{dur:dur(i.uptime_s),down:num(i.sync_down,1),up:num(i.sync_up,1),snr:num(i.snr,1)})+'<br><span style="overflow-wrap:anywhere">'+T('k.inet.ip',{v4:esc(i.ipv4||'–')+(i.cgnat?' ('+T('k.cgnat')+')':''),v6:esc(i.ipv6||'–')})+'</span>')
   +kpi('var(--o2)',T('k.traffic'),'↓ '+rate(i.traffic.down),T('k.traffic.sm',{up:rate(i.traffic.up)}))
   +bandK(d.bands[0],'var(--li)')+bandK(d.bands[1],'var(--pw)')
   +kpi('var(--sk)',T('k.uplink'),!ul.length?'–':!weak?'LAN':weak.down!=null?num(weak.down)+' <small>Mbit/s</small>':T('disconnected'),ul.length?ul.map(upl).join(' · '):T('k.uplink.single'));  // weakest radio link shown big

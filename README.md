@@ -200,7 +200,12 @@ name wins over the file. Restart `dashboard.py` after a change; the collector re
 - **Channel load shows "–":** the box sometimes reports 0 % when it has no reading, even under load.
   Such readings are shown as "–" and left out of means and charts.
 - **"History collection stopped" alert:** the collector only runs while the computer is awake. Check
-  `collect.log` and the "Local Network" permission for `python3`.
+  `collect.log` and the "Local Network" permission for `python3`. On macOS also check that the agent is
+  allowed under System Settings › General › Login Items (a disabled agent stops without a log entry).
+- **IPv6 address shows "–":** the box gives it only through UPnP. Turn on "Transmit status
+  information over UPnP" (Home Network › Network › Network Settings). "CGNAT" next to the IPv4
+  address means the provider shares one public IPv4 address among several customers, so the box
+  cannot be reached from the internet over IPv4.
 - **Login fails:** check `OWD_FRITZ_HOST`, `OWD_FRITZ_USER` and the password in `.env` or the password file,
   and that the FRITZ!Box user may access FRITZ!Box settings.
 
